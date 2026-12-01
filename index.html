@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <title>Random Actress Redirect</title>
+</head>
+<body>
+  <p>ランダム女優を取得中...</p>
+
+  <script>
+    (async () => {
+      const cat = 'Category:%E6%97%A5%E6%9C%AC%E3%81%AEAV%E5%A5%B3%E5%84%AA';
+      const api = 'https://ja.wikipedia.org/w/api.php';
+      const base = 'https://missav.ai/ja/search/';
+      const filter = '';
+      // フィルタ付きなら上を消して、下を使う
+      // const filter = '?filters=uncensored-leak';
+
+      let pages = [];
+      let cont = '';
+
+      try {
+        do {
+          const params = new URLSearchParams({
+            origin: '*',
+            format: 'json',
+            action: 'query',
+            list: 'categorymembers',
+            cmtitle: decodeURIComponent(cat),
+            cmnamespace: '0',
+            cmtype: 'page',
+            cmlimit: '500'
+          });
+
+          if (cont) params.set('cmcontinue', cont);
+
+          const res = await fetch(api + '?' + params.toString());
+          const json = await res.json();
+
+          pages.push(...(json.query?.categorymembers || []));
+          cont = json.continue?.cmcontinue || '';
+        } while (cont);
+
+        if (!pages.length) {
+          document.body.textContent = '該当ページが見つかりませんでした。';
+          return;
+        }
+
+        const name = pages[Math.floor(Math.random() * pages.length)].title;
+        location.href = base + encodeURIComponent(name) + filter;
+      } catch (e) {
+        document.body.textContent = '取得に失敗しました: ' + e.message;
+      }
+    })();
+  </script>
+</body>
+</html>
