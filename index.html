@@ -2,56 +2,147 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <title>Random Actress Redirect</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Random Actress Gacha</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle at top, #222 0, #050505 55%, #000 100%);
+      color: white;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      text-align: center;
+    }
+    .box {
+      width: min(90vw, 420px);
+      padding: 28px 20px;
+      border: 1px solid #333;
+      border-radius: 24px;
+      background: rgba(255,255,255,.06);
+      box-shadow: 0 20px 60px rgba(0,0,0,.45);
+    }
+    h1 { margin: 0 0 10px; font-size: 28px; }
+    p { color: #ccc; }
+    button {
+      margin-top: 18px;
+      padding: 14px 24px;
+      border: 0;
+      border-radius: 999px;
+      font-size: 18px;
+      font-weight: 700;
+      background: #ff4d6d;
+      color: white;
+    }
+    .slot {
+      margin: 22px auto;
+      padding: 18px;
+      min-height: 32px;
+      border-radius: 16px;
+      background: rgba(255,255,255,.1);
+      font-size: 24px;
+      font-weight: 800;
+    }
+    .small { font-size: 13px; color: #999; }
+  </style>
 </head>
 <body>
-  <p>ランダム女優を取得中...</p>
+  <div class="box">
+    <h1>ランダム女優ガチャ</h1>
+    <p>Wikipediaからランダムで1人選んで、MissAV検索へ移動します。</p>
+
+    <div class="slot" id="slot">？？？</div>
+
+    <button id="btn">ガチャを回す</button>
+    <p class="small" id="status">18歳未満の方は利用しないでください</p>
+  </div>
 
   <script>
-    (async () => {
-      const cat = 'Category:%E6%97%A5%E6%9C%AC%E3%81%AEAV%E5%A5%B3%E5%84%AA';
-      const api = 'https://ja.wikipedia.org/w/api.php';
-      const base = 'https://missav.ai/ja/search/';
-      const filter = '';
-      // フィルタ付きなら上を消して、下を使う
-      // const filter = '?filters=uncensored-leak';
+    const cat = 'Category:%E6%97%A5%E6%9C%AC%E3%81%AEAV%E5%A5%B3%E5%84%AA';
+    const api = 'https://ja.wikipedia.org/w/api.php';
+    const base = 'https://missav.ai/ja/search/';
+    const filter = '';
+    // フィルタ付きなら↓に変更
+    // const filter = '?filters=uncensored-leak';
 
+    const slot = document.getElementById('slot');
+    const status = document.getElementById('status');
+    const btn = document.getElementById('btn');
+
+    async function getPages() {
       let pages = [];
       let cont = '';
 
+      do {
+        const params = new URLSearchParams({
+          origin: '*',
+          format: 'json',
+          action: 'query',
+          list: 'categorymembers',
+          cmtitle: decodeURIComponent(cat),
+          cmnamespace: '0',
+          cmtype: 'page',
+          cmlimit: '500'
+        });
+
+        if (cont) params.set('cmcontinue', cont);
+
+        const res = await fetch(api + '?' + params.toString());
+        const json = await res.json();
+
+        pages.push(...(json.query?.categorymembers || []));
+        cont = json.continue?.cmcontinue || '';
+      } while (cont);
+
+      return pages;
+    }
+
+    async function runGacha() {
+      btn.disabled = true;
+      btn.textContent = '抽選中...';
+      status.textContent = '候補を取得中...';
+
       try {
-        do {
-          const params = new URLSearchParams({
-            origin: '*',
-            format: 'json',
-            action: 'query',
-            list: 'categorymembers',
-            cmtitle: decodeURIComponent(cat),
-            cmnamespace: '0',
-            cmtype: 'page',
-            cmlimit: '500'
-          });
-
-          if (cont) params.set('cmcontinue', cont);
-
-          const res = await fetch(api + '?' + params.toString());
-          const json = await res.json();
-
-          pages.push(...(json.query?.categorymembers || []));
-          cont = json.continue?.cmcontinue || '';
-        } while (cont);
+        const pages = await getPages();
 
         if (!pages.length) {
-          document.body.textContent = '該当ページが見つかりませんでした。';
+          slot.textContent = '該当なし';
+          status.textContent = '候補が見つかりませんでした';
+          btn.disabled = false;
+          btn.textContent = 'もう1回';
           return;
         }
 
-        const name = pages[Math.floor(Math.random() * pages.length)].title;
-        location.href = base + encodeURIComponent(name) + filter;
+        status.textContent = 'ガチャ演出中...';
+
+        let count = 0;
+        const roll = setInterval(() => {
+          const temp = pages[Math.floor(Math.random() * pages.length)].title;
+          slot.textContent = temp;
+          count++;
+
+          if (count >= 18) {
+            clearInterval(roll);
+
+            const selected = pages[Math.floor(Math.random() * pages.length)].title;
+            slot.textContent = selected;
+            status.textContent = 'MissAV検索へ移動します...';
+
+            setTimeout(() => {
+              location.href = base + encodeURIComponent(selected) + filter;
+            }, 900);
+          }
+        }, 80);
       } catch (e) {
-        document.body.textContent = '取得に失敗しました: ' + e.message;
+        slot.textContent = 'エラー';
+        status.textContent = '取得に失敗しました: ' + e.message;
+        btn.disabled = false;
+        btn.textContent = 'もう1回';
       }
-    })();
+    }
+
+    btn.addEventListener('click', runGacha);
   </script>
 </body>
 </html>
